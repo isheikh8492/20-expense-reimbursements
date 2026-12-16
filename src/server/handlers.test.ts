@@ -76,3 +76,42 @@ describe('POST /api/expenses/:id/approve and /reject', () => {
     expect(handle({ method: 'POST', url: `/api/expenses/${own.id}/approve`, userId: 'mia' }).status).toBe(403)
   })
 })
+
+describe('POST /api/expenses/:id/reimburse', () => {
+  it('records one payout even when finance sends the request multiple times', () => {
+    const { store, handle, expense } = setup()
+    store.addUser({ id: 'fiona', name: 'Fiona', role: 'finance' })
+    const taxi = expense('ada', '2026-11-01T10:00:00Z')
+
+    const approved = handle({
+      method: 'POST',
+      url: `/api/expenses/${taxi.id}/approve`,
+      userId: 'max'
+    })
+    expect(approved.status).toBe(200)
+
+    const request = {
+      method: 'POST',
+      url: `/api/expenses/${taxi.id}/reimburse`,
+      userId: 'fiona'
+    }
+    const first = handle(request)
+
+    expect(first).toMatchObject({
+      status: 200,
+      body: { id: taxi.id, status: 'reimbursed', decidedBy: 'max' }
+    })
+    expect(store.payouts).toHaveLength(1)
+    expect(store.payouts[0]).toMatchObject({
+      expenseId: taxi.id,
+      payeeId: 'ada',
+      amountCents: 2_000,
+      currency: 'EUR',
+      paidBy: 'fiona'
+    })
+
+    const second = handle(request)
+    expect(second.status).toBe(409)
+    expect(store.payouts).toHaveLength(1)
+  })
+})
