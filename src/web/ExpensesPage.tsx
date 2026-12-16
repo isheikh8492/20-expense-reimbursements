@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { Expense, User } from '../shared/types'
-import { ApiError, approveExpense, getMe, listExpenses, rejectExpense } from './api'
+import { ApiError, approveExpense, getMe, listExpenses, reimburseExpense, rejectExpense } from './api'
 import { formatDate, formatMoney } from './format'
 
 const STATUS_LABELS: Record<Expense['status'], string> = {
@@ -101,6 +101,16 @@ export function ExpensesPage() {
                         Reject
                       </button>
                     </>
+                  )}
+                  {me.role === 'finance' && expense.status === 'approved' && (
+                    <button
+                      type="button"
+                      aria-label={`Reimburse ${expense.description}`}
+                      disabled={busy === expense.id}
+                      onClick={() => act(expense.id, reimburseExpense)}
+                    >
+                      Reimburse
+                    </button>
                   )}
                 </td>
               )}

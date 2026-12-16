@@ -1,5 +1,5 @@
 import { HttpError } from './errors'
-import { approveExpense, listExpenses, rejectExpense, requireUser } from './expenses'
+import { approveExpense, listExpenses, reimburseExpense, rejectExpense, requireUser } from './expenses'
 import type { Store } from './store'
 
 export type ApiRequest = {
@@ -33,6 +33,9 @@ export function createHandler(store: Store, now: () => Date = () => new Date()) 
       }
       if (request.method === 'POST' && action?.[2] === 'reject') {
         return { status: 200, body: rejectExpense(store, user, action[1] ?? '') }
+      }
+      if (request.method === 'POST' && action?.[2] === 'reimburse') {
+        return { status: 200, body: reimburseExpense(store, user, action[1] ?? '', now().toISOString()) }
       }
       return { status: 404, body: { error: 'Not found' } }
     } catch (error) {

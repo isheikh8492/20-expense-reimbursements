@@ -26,3 +26,6 @@ export const approveExpense = (id: string) =>
 
 export const rejectExpense = (id: string) =>
   call<Expense>(`/api/expenses/${encodeURIComponent(id)}/reject`, { method: 'POST' })
+
+export const reimburseExpense = (id: string) =>
+  call<Expense>(`/api/expenses/${encodeURIComponent(id)}/reimburse`, { method: 'POST' })

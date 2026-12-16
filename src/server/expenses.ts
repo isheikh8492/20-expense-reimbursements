@@ -1,13 +1,14 @@
 import type { Expense, ExpenseStatus, Page, User } from '../shared/types'
 import { HttpError } from './errors'
 import type { StoredExpense, Store } from './store'
+import { recordPayout } from './payouts'
 
 export const PAGE_SIZE = 25
 
 // How an expense's status may move. Anything else is refused.
 export const TRANSITIONS: Record<ExpenseStatus, ExpenseStatus[]> = {
   submitted: ['approved', 'rejected'],
-  approved: [],
+  approved: ['reimbursed'],
   rejected: [],
   reimbursed: []
 }
@@ -70,6 +71,14 @@ export const approveExpense = (store: Store, user: User, id: string) =>
 
 export const rejectExpense = (store: Store, user: User, id: string) =>
   decide(store, user, id, 'rejected')
+
+export function reimburseExpense(store: Store, user: User, id: string, paidAt: string) {
+  if (user.role !== 'finance') throw new HttpError(403, 'Only finance reimburses expenses')
+  const expense = find(store, user, id)
+  moveTo(expense, 'reimbursed')
+  recordPayout(store, expense, user.id, paidAt)
+  return toApi(store, expense)
+}
 
 export function toApi(store: Store, expense: StoredExpense): Expense {
   return {
