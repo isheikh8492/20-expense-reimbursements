@@ -46,6 +46,7 @@ describe('ExpensesPage', () => {
     await userEvent.click(await screen.findByRole('button', { name: /approve taxi/i }))
     expect(await screen.findByText('Approved')).toBeTruthy()
     expect(store.expenses.get(taxi.id)?.status).toBe('approved')
+    expect(screen.queryByRole('region', { name: 'Amount still owed' })).toBeNull()
     expect(screen.queryByRole('button', { name: /reimburse taxi/i })).toBeNull()
   })
 
@@ -54,11 +55,15 @@ describe('ExpensesPage', () => {
     render(<ExpensesPage />)
 
     const approve = await screen.findByRole('button', { name: /approve taxi/i })
+    const summary = within(screen.getByRole('region', { name: 'Amount still owed' }))
+    expect(await summary.findByText('Nothing owed')).toBeTruthy()
     expect(screen.queryByRole('button', { name: /reimburse taxi/i })).toBeNull()
     await userEvent.click(approve)
+    expect(await summary.findByText('€42.50')).toBeTruthy()
     await userEvent.click(await screen.findByRole('button', { name: /reimburse taxi/i }))
 
     expect(await screen.findByText('Reimbursed')).toBeTruthy()
+    expect(await summary.findByText('Nothing owed')).toBeTruthy()
     expect(screen.queryByRole('button', { name: /reimburse taxi/i })).toBeNull()
     expect(store.payouts).toHaveLength(1)
     expect(store.payouts[0]).toMatchObject({ expenseId: taxi.id, paidBy: 'fiona' })

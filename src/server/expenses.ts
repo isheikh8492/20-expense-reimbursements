@@ -1,4 +1,4 @@
-import type { Expense, ExpenseStatus, Page, User } from '../shared/types'
+import type { Currency, CurrencyTotal, Expense, ExpenseStatus, Page, User } from '../shared/types'
 import { HttpError } from './errors'
 import type { StoredExpense, Store } from './store'
 import { recordPayout } from './payouts'
@@ -53,6 +53,17 @@ export function listExpenses(store: Store, user: User, cursor: string | null): P
     items: items.map((expense) => toApi(store, expense)),
     nextCursor: more && last ? last.id : null
   }
+}
+
+export function getAmountOwed(store: Store, user: User): CurrencyTotal[] {
+  if (user.role !== 'finance') throw new HttpError(403, 'Only finance can view the amount owed')
+  const totals = new Map<Currency, number>()
+  for (const expense of store.expenses.values()) {
+    if (expense.status === 'approved') {
+      totals.set(expense.currency, (totals.get(expense.currency) ?? 0) + expense.amountCents)
+    }
+  }
+  return Array.from(totals, ([currency, amountCents]) => ({ currency, amountCents }))
 }
 
 // Nobody signs off their own expense: the person who spent the money can't be the one who

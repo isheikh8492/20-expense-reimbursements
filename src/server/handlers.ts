@@ -1,5 +1,5 @@
 import { HttpError } from './errors'
-import { approveExpense, listExpenses, reimburseExpense, rejectExpense, requireUser } from './expenses'
+import { approveExpense, getAmountOwed, listExpenses, reimburseExpense, rejectExpense, requireUser } from './expenses'
 import type { Store } from './store'
 
 export type ApiRequest = {
@@ -27,6 +27,9 @@ export function createHandler(store: Store, now: () => Date = () => new Date()) 
       }
       if (request.method === 'GET' && url.pathname === '/api/expenses') {
         return { status: 200, body: listExpenses(store, user, url.searchParams.get('cursor')) }
+      }
+      if (request.method === 'GET' && url.pathname === '/api/expenses/owed') {
+        return { status: 200, body: getAmountOwed(store, user) }
       }
       if (request.method === 'POST' && action?.[2] === 'approve') {
         return { status: 200, body: approveExpense(store, user, action[1] ?? '') }

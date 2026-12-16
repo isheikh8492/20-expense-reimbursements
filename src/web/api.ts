@@ -1,4 +1,4 @@
-import type { Expense, Page, User } from '../shared/types'
+import type { CurrencyTotal, Expense, Page, User } from '../shared/types'
 
 export class ApiError extends Error {
   constructor(
@@ -17,6 +17,8 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export const getMe = () => call<User>('/api/me')
+
+export const getAmountOwed = () => call<CurrencyTotal[]>('/api/expenses/owed')
 
 export const listExpenses = (cursor: string | null) =>
   call<Page<Expense>>(`/api/expenses${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ''}`)

@@ -58,6 +58,37 @@ describe('GET /api/expenses', () => {
   })
 })
 
+describe('GET /api/expenses/owed', () => {
+  const request = { method: 'GET', url: '/api/expenses/owed' }
+
+  it('sums approved expenses across pages in their original currencies', () => {
+    const { store, handle, expense } = setup()
+    store.addUser({ id: 'fiona', name: 'Fiona', role: 'finance' })
+    const submitted = expense('ada', '2026-11-01T10:00:00Z')
+    for (let i = 0; i < 26; i++) {
+      store.addExpense({ ...submitted, status: 'approved', decidedBy: 'max' })
+    }
+    store.addExpense({ ...submitted, currency: 'GBP', amountCents: 335, status: 'approved' })
+    store.addExpense({ ...submitted, status: 'rejected' })
+    store.addExpense({ ...submitted, status: 'reimbursed' })
+
+    expect(handle({ ...request, userId: 'fiona' })).toEqual({
+      status: 200,
+      body: [
+        { currency: 'EUR', amountCents: 52_000 },
+        { currency: 'GBP', amountCents: 335 }
+      ]
+    })
+  })
+
+  it('restricts the summary to finance', () => {
+    const { handle } = setup()
+    for (const userId of ['ada', 'max', undefined]) {
+      expect(handle({ ...request, userId }).status).toBe(403)
+    }
+  })
+})
+
 describe('POST /api/expenses/:id/approve and /reject', () => {
   it('lets a manager approve or reject a submitted expense, once', () => {
     const { handle, expense } = setup()

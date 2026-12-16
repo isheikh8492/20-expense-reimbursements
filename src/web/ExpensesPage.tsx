@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { Expense, User } from '../shared/types'
-import { ApiError, approveExpense, getMe, listExpenses, reimburseExpense, rejectExpense } from './api'
+import { ApiError, approveExpense, getAmountOwed, getMe, listExpenses, reimburseExpense, rejectExpense } from './api'
 import { formatDate, formatMoney } from './format'
 
 const STATUS_LABELS: Record<Expense['status'], string> = {
@@ -18,6 +18,8 @@ export function ExpensesPage() {
   const [nextCursor, setNextCursor] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
+  const [owedText, setOwedText] = useState('Loading…')
+  const [owedRevision, setOwedRevision] = useState(0)
 
   useEffect(() => {
     Promise.all([getMe(), listExpenses(null)])
@@ -28,6 +30,23 @@ export function ExpensesPage() {
       })
       .catch(() => setError('The expenses could not be loaded. Reload the page.'))
   }, [])
+
+  useEffect(() => {
+    if (me?.role !== 'finance') return
+    let current = true
+    setOwedText('Loading…')
+    getAmountOwed()
+      .then((totals) => {
+        if (current) {
+          const amounts = totals.map(({ amountCents, currency }) => formatMoney(amountCents, currency))
+          setOwedText(amounts.join(' · ') || 'Nothing owed')
+        }
+      })
+      .catch(() => {
+        if (current) setOwedText('Amount unavailable. Reload to try again.')
+      })
+    return () => { current = false }
+  }, [me, owedRevision])
 
   const loadMore = async () => {
     if (!nextCursor) return
@@ -47,6 +66,9 @@ export function ExpensesPage() {
     try {
       const updated = await action(id)
       setExpenses((current) => current.map((expense) => (expense.id === id ? updated : expense)))
+      if (updated.status === 'approved' || updated.status === 'reimbursed') {
+        setOwedRevision((revision) => revision + 1)
+      }
     } catch (caught) {
       setError(caught instanceof ApiError ? caught.message : 'That did not work. Try again.')
     } finally {
@@ -60,6 +82,12 @@ export function ExpensesPage() {
   return (
     <main>
       <h1>Expenses</h1>
+      {me.role === 'finance' && (
+        <section aria-label="Amount still owed">
+          <h2>Amount still owed</h2>
+          <p aria-live="polite">{owedText}</p>
+        </section>
+      )}
       {error && <p role="alert">{error}</p>}
       <table>
         <thead>

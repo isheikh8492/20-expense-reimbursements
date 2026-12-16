@@ -6,6 +6,8 @@ export type User = { id: string; name: string; role: Role }
 
 export type Currency = 'EUR' | 'GBP' | 'USD'
 
+export type CurrencyTotal = { currency: Currency; amountCents: number }
+
 export type ExpenseStatus = 'submitted' | 'approved' | 'rejected' | 'reimbursed'
 
 export type Expense = {
