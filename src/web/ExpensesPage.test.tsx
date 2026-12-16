@@ -14,6 +14,7 @@ function setup(userId: string) {
   const store = new Store()
   store.addUser({ id: 'ada', name: 'Ada Lovelace', role: 'employee' })
   store.addUser({ id: 'max', name: 'Max Planck', role: 'manager' })
+  store.addUser({ id: 'fiona', name: 'Fiona Shaw', role: 'finance' })
   const taxi = store.addExpense({
     ownerId: 'ada',
     description: 'Taxi to the airport',
@@ -45,6 +46,22 @@ describe('ExpensesPage', () => {
     await userEvent.click(await screen.findByRole('button', { name: /approve taxi/i }))
     expect(await screen.findByText('Approved')).toBeTruthy()
     expect(store.expenses.get(taxi.id)?.status).toBe('approved')
+    expect(screen.queryByRole('button', { name: /reimburse taxi/i })).toBeNull()
+  })
+
+  it('lets finance reimburse an approved expense from the page', async () => {
+    const { store, taxi } = setup('fiona')
+    render(<ExpensesPage />)
+
+    const approve = await screen.findByRole('button', { name: /approve taxi/i })
+    expect(screen.queryByRole('button', { name: /reimburse taxi/i })).toBeNull()
+    await userEvent.click(approve)
+    await userEvent.click(await screen.findByRole('button', { name: /reimburse taxi/i }))
+
+    expect(await screen.findByText('Reimbursed')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /reimburse taxi/i })).toBeNull()
+    expect(store.payouts).toHaveLength(1)
+    expect(store.payouts[0]).toMatchObject({ expenseId: taxi.id, paidBy: 'fiona' })
   })
 
   it('loads the next page on demand', async () => {

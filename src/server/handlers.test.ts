@@ -114,4 +114,39 @@ describe('POST /api/expenses/:id/reimburse', () => {
     expect(second.status).toBe(409)
     expect(store.payouts).toHaveLength(1)
   })
+
+  it('refuses reimbursement by a manager or employee and leaves the ledger empty', () => {
+    const { store, handle, expense } = setup()
+    const taxi = expense('ada', '2026-11-01T10:00:00Z')
+    const url = `/api/expenses/${taxi.id}`
+
+    const approval = handle({ method: 'POST', url: `${url}/approve`, userId: 'max' })
+    expect(approval.status).toBe(200)
+
+    for (const userId of ['max', 'ada']) {
+      const response = handle({ method: 'POST', url: `${url}/reimburse`, userId })
+      expect(response.status).toBe(403)
+      expect(store.expenses.get(taxi.id)?.status).toBe('approved')
+      expect(store.payouts).toHaveLength(0)
+    }
+  })
+
+  it('refuses to reimburse a submitted or rejected expense', () => {
+    const { store, handle, expense } = setup()
+    store.addUser({ id: 'fiona', name: 'Fiona', role: 'finance' })
+    const taxi = expense('ada', '2026-11-01T10:00:00Z')
+    const url = `/api/expenses/${taxi.id}`
+    const request = { method: 'POST', url: `${url}/reimburse`, userId: 'fiona' }
+
+    // The taxi starts out submitted.
+    expect(handle(request).status).toBe(409)
+    expect(taxi.status).toBe('submitted')
+    expect(store.payouts).toHaveLength(0)
+
+    // Max rejects it, then Fiona tries again.
+    expect(handle({ method: 'POST', url: `${url}/reject`, userId: 'max' }).status).toBe(200)
+    expect(handle(request).status).toBe(409)
+    expect(taxi.status).toBe('rejected')
+    expect(store.payouts).toHaveLength(0)
+  })
 })
